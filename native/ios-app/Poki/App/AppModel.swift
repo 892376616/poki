@@ -445,7 +445,6 @@ final class AppModel {
         return ChatModel.delegatedBusy
     }
 
-    private let requestNoticePermission: @MainActor () -> Void
     private let localVPNAvailableOverride: Bool?
     private var isLocalVPNAvailable: Bool { localVPNAvailableOverride ?? tunnel.available }
     private var builtInShouldYieldToExternal: Bool {
@@ -462,9 +461,7 @@ final class AppModel {
          requiresDiskImageCheck: Bool? = nil, imageMounted: @escaping () -> Bool = { AppModel.localDDIMounted },
          localVPNAvailable: Bool? = nil, codex: (any SubscriptionVoice)? = nil, storage: PokiStorage? = nil,
          loopback monitor: LoopbackMonitor? = nil, prepareDiskImageOnLaunch: Bool = true,
-         computerPrepared: Bool = false,
-         requestNoticePermission: @escaping @MainActor () -> Void = ApprovalNotice.requestPermission) {
-        self.requestNoticePermission = requestNoticePermission
+         computerPrepared: Bool = false) {
         let resolvedStorage = storage ?? .live
         self.storage = resolvedStorage
         self.computerPrepared = computerPrepared
@@ -728,7 +725,7 @@ final class AppModel {
             log.add("auto-unlock", "lock detected: task stopped before unlocking")
             return .failed
         }
-        let normalTaskChecksClear = forFastVoice || (ChatModel.delegatedBusy == nil && approvals.isEmpty)
+        let normalTaskChecksClear = forFastVoice || approvals.isEmpty
         guard sessionOn, normalTaskChecksClear,
               !passcodeConfirmationPending, !InProcessWDA.automationDeclined else {
             log.add("auto-unlock", "lock detected: the current task cannot unlock the iPhone")
@@ -1636,7 +1633,7 @@ final class AppModel {
         guard let (pairing, relay) = checkSessionStartPreconditions() else { return }
         log.add("session", "turned on")
         startSessionServices()
-        requestNoticePermission()
+        ApprovalNotice.requestPermission()
         stopGuide()
         activity.start(deviceName: deviceName)
         log.add("activity", activity.isRunning ? "Live Activity started" : "Live Activity not running: \(activity.lastError ?? "unknown reason")")
